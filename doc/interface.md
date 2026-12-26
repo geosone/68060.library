@@ -5,16 +5,27 @@
 | offset | name (ours) | purpose |
 |---|---|---|
 | -6 ... -24 | Open, Close, Expunge, reserved | standard |
-| -30 ... -72 | reserved | not used by the programs we have to serve; return 0 until a need is shown |
-| -78 | board type | no arguments, result in d0: 0 = no PowerPC card (the original `ppc.library` then does not start), 1 = CyberStorm PPC style, 2 or 4 = Blizzard PPC style (register block at F60000) |
+| -30 ... -72 | reserved | return 0 until a need is shown |
+| -78 | board type | no arguments, result in d0, see below |
+| -84 ... -162 | reserved | the Phase5 library has 27 functions (up to -162); only what callers we must serve actually use will be provided |
 
-Board type to return in compatibility mode: **2** (Blizzard PPC style); which of 2 and 4 fits best
-is open and will be settled by test with the original libraries in the emulator. In native mode the
-function returns 0, so an original `ppc.library` found by accident does not start on a card it does
-not know.
+Board type values of the Phase5 `68060.library` (interoperability fact from static analysis of 46.15):
 
-Open: the functions between -30 and -72 of the Phase5 library are not known to us in detail; only
-what callers we must serve actually use will be provided.
+| value | meaning |
+|---|---|
+| 0 | no PowerPC card - the original `ppc.library` then does not start |
+| 1 | card answering at FFF10002 without one of the identification modules below |
+| 2 | CyberStorm PPC (resident module `CyberstormPPC.IDTag` present) |
+| 3 | CyberStorm MK3 (`CyberstormMK3.IDTag`) |
+| 4 | Blizzard PPC (`BlizzardPPC.IDTag`) |
+
+Our library returns **4** in compatibility mode and **0** in native mode (so an original `ppc.library`
+found by accident does not start on a card it does not know). Whether other original software looks
+for the `BlizzardPPC.IDTag` module itself is open; if so the card firmware has to carry a module of
+that name in compatibility mode.
+
+The Phase5 `68040.library` 46.7 has only the four standard functions, no board-type function; our
+companion needs none either.
 
 ## Start-up work
 
