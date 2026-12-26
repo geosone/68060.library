@@ -20,8 +20,13 @@ SpeedUP PPC 1200 accelerator project: a 68060 in an FPGA beside a PowerPC 750GL.
 
 Published documentation (AmigaOS NDK, Motorola 68060 user's manual, the PowerUp developer package's
 notes) and interoperability facts from static analysis of the original libraries (function offset,
-argument and result of the board-type function). No code of the Phase5 libraries, of the Motorola
-68060 software package or of other 68060 libraries is used.
+argument and result of the board-type function). No code of the Phase5 libraries or of other 68060
+libraries is used.
+
+Planned third-party part: Motorola's M68060 Software Package (integer and floating point support for
+the instructions a 68060 traps), under Motorola's own notice, which permits use, modification and
+distribution and stays in those files. The card's FPGA core traps the same instruction groups as a
+real 68060, so the package is needed.
 
 ## Licence
 

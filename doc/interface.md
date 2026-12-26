@@ -20,8 +20,12 @@ what callers we must serve actually use will be provided.
 
 1. Detect the processor; leave at once on anything but a 68060 (`68040.library` companion likewise).
 2. Set the exec processor flags, enable the caches as the card allows, move the vector base to Fast RAM.
-3. Install handlers for unimplemented instructions - only those the FPGA core really traps
-   (to be determined from the core; open).
+3. Install handlers for the instructions the FPGA core traps like a real 68060 (core read-me):
+   vector 61 unimplemented integer instruction (MOVEP, CAS2, CHK2/CMP2, 64-bit multiply/divide,
+   misaligned CAS), vector 11 unimplemented floating point instruction (transcendental functions,
+   FMOVECR, FScc/FDBcc/FTRAPcc), vector 55 unsupported data type (packed decimal, denormal,
+   unnormal), vector 60 unimplemented effective address. Handlers = Motorola's M68060 Software
+   Package with the call-out glue written here.
 4. Patch the exec cache functions for the 68060.
 
 ## Build
