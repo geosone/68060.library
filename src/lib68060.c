@@ -47,6 +47,7 @@ struct Lib060 {
     ULONG board_type;       /* what -78 returns */
     ULONG pcr;              /* processor configuration register as found */
     ULONG *vectors;         /* the vector table in Fast RAM, 0 if it stayed where it was */
+    ULONG mmu;              /* 1 = address translation set up (mmu060.c) */
 };
 
 /* ---------------------------------------------------------------- supervisor part (sp060.S has the handlers) */
@@ -57,6 +58,14 @@ extern void sp060_fpsp_unfl(void), sp060_fpsp_dz(void), sp060_fpsp_inex(void), s
 extern void sp060_fpsp_unsupp(void), sp060_fpsp_effadd(void);
 
 extern void switch060(void), launch060(void);
+
+/* mmu060.c */
+extern int mmu_setup(ULONG board_type);
+extern void mmu_flush_direct(void);
+extern void X_FillDummy(void), X_UnmappedMode(void), X_DummyPage(void), X_PageZeroMode(void), X_WriteProtect(void);
+extern void X_RomAddress(void), X_FlushAt(void), X_CacheMode(void), X_WindowMake(void), X_WindowDrop(void);
+extern void X_WindowPoint(void), X_TestModified(void), X_PageBits(void), X_PreDMA(void), X_Remap(void);
+extern void X_Flush(void), X_BridgeId(void), X_FpuForward(void), X_DmaNode(void), X_DmaNodeFree(void);
 
 ULONG setup_pcr;            /* out: the register as found, 0 = no 68060 */
 ULONG *setup_table;         /* in: memory for the vector table or 0 */
@@ -221,6 +230,7 @@ static struct Library *L_Init(REG(d0, struct Lib060 *base), REG(a0, BPTR segment
     CacheClearU();
 
     base->board_type = find_board_type(SysBase);
+    base->mmu = mmu_setup(base->board_type);
     return &base->lib;
 
 fail:
@@ -230,13 +240,13 @@ fail:
 
 static const APTR functions[] = {
     (APTR)L_Open, (APTR)L_Close, (APTR)L_Expunge, (APTR)L_Nothing,                /* -6 ... -24 */
-    (APTR)L_Nothing, (APTR)L_Nothing, (APTR)L_Nothing, (APTR)L_Nothing,           /* -30 ... -48 */
-    (APTR)L_Nothing, (APTR)L_Nothing, (APTR)L_Nothing, (APTR)L_Nothing,           /* -54 ... -72 */
-    (APTR)L_BoardType,                                                            /* -78 */
-    (APTR)L_Nothing, (APTR)L_Nothing, (APTR)L_Nothing, (APTR)L_Nothing,           /* -84 ... -102 */
-    (APTR)L_Nothing, (APTR)L_Nothing, (APTR)L_Nothing, (APTR)L_Nothing,           /* -108 ... -126 */
-    (APTR)L_Nothing, (APTR)L_Nothing, (APTR)L_Nothing, (APTR)L_Nothing,           /* -132 ... -150 */
-    (APTR)L_Nothing, (APTR)L_Nothing,                                             /* -156, -162 */
+    (APTR)X_FillDummy, (APTR)X_UnmappedMode, (APTR)X_DummyPage, (APTR)X_PageZeroMode,     /* -30 ... -48 */
+    (APTR)X_WriteProtect, (APTR)X_RomAddress, (APTR)X_FlushAt, (APTR)X_CacheMode,         /* -54 ... -72 */
+    (APTR)L_BoardType,                                                                    /* -78 */
+    (APTR)X_WindowMake, (APTR)X_WindowDrop, (APTR)X_WindowPoint, (APTR)X_TestModified,    /* -84 ... -102 */
+    (APTR)X_PageBits, (APTR)X_PreDMA, (APTR)X_PreDMA, (APTR)X_Remap,                      /* -108 ... -126 */
+    (APTR)X_Flush, (APTR)mmu_flush_direct, (APTR)X_BridgeId, (APTR)X_FpuForward,          /* -132 ... -150 */
+    (APTR)X_DmaNode, (APTR)X_DmaNodeFree,                                                 /* -156, -162 */
     (APTR)-1
 };
 

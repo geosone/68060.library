@@ -3,11 +3,13 @@
 An open `68060.library` (and its small companion `68040.library`) for AmigaOS 3.x, written for the
 SpeedUP PPC 1200 accelerator project: a 68060 in an FPGA beside a PowerPC 750GL.
 
-**State (2026-12-27): runs in an emulator only** (FS-UAE with a model of the card and the emulated 68060
-set to trap what a real one traps). Compared line by line with the Phase5 firmware on the same emulated
-machine: board type, the instructions a 68060 leaves to software (movep, 64 bit multiply and divide, cmp2, an
-FPU function, FMOVECR, packed decimal), FPU registers across task switches - same output. Not done: data
-cache, MMU table, the exec cache functions (see `doc/interface.md`). Nothing has run on hardware.
+**State (2026-12-28): runs in an emulator only** (FS-UAE with a model of the card; the emulated 68060 set to
+trap what a real one traps and to translate addresses). Compared line by line with the Phase5 firmware on the
+same emulated machine - same output: board type, the instructions a 68060 leaves to software (movep, 64 bit
+multiply and divide, cmp2, an FPU function, FMOVECR, packed decimal), FPU registers across task switches, the
+Phase5 extension functions that can be called safely, the address map outside the card's RAM. Not done: data
+cache (the emulator does not model it), the exec cache functions, some extension functions only from the
+analysis (see `doc/interface.md`). Nothing has run on hardware.
 
 ## Build
 
@@ -23,6 +25,7 @@ can also be taken into another CMake project with `add_subdirectory()`.
 - `src/lib68060.c` - library frame, processor set-up, board type function
 - `src/sp060.S` - frame around Motorola's package: call-out tables, call-outs for AmigaOS, vector entries
 - `src/switch060.S` - task switch that keeps the FPU registers of every task
+- `src/mmu060.c`, `src/mmu060sup.S` - address translation tables and the Phase5-style functions on them
 - `src/lib68040.c` - the companion `68040.library`
 - `motorola-060sp/` - Motorola's M68060 Software Package, unchanged, under Motorola's own notice
   (`motorola-060sp/README.SpeedUP.md`)
