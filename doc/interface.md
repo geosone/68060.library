@@ -27,19 +27,39 @@ that name in compatibility mode.
 The Phase5 `68040.library` 46.7 has only the four standard functions, no board-type function; our
 companion needs none either.
 
-## Start-up work
+## Start-up work (as built, `src/lib68060.c`)
 
-1. Detect the processor; leave at once on anything but a 68060 (`68040.library` companion likewise).
-2. Set the exec processor flags, enable the caches as the card allows, move the vector base to Fast RAM.
-3. Install handlers for the instructions the FPGA core traps like a real 68060 (core read-me):
-   vector 61 unimplemented integer instruction (MOVEP, CAS2, CHK2/CMP2, 64-bit multiply/divide,
-   misaligned CAS), vector 11 unimplemented floating point instruction (transcendental functions,
-   FMOVECR, FScc/FDBcc/FTRAPcc), vector 55 unsupported data type (packed decimal, denormal,
-   unnormal), vector 60 unimplemented effective address. Handlers = Motorola's M68060 Software
-   Package with the call-out glue written here.
-4. Patch the exec cache functions for the 68060.
+1. Leave at once on anything but a 68060: exec must show at least a 68040 (that is how Kickstart sees a
+   68060), then the processor configuration register is read with the illegal instruction vector guarded.
+2. Processor configuration register: superscalar dispatch on, FPU on (Kickstart leaves the FPU off).
+   Result 04300101, as the Phase5 library leaves it.
+3. Vector table copied into Fast RAM, vector base register set to it.
+4. Vectors to Motorola's package (`src/sp060.S`): 61 unimplemented integer instruction; with an FPU also
+   11 F-line (unimplemented floating point instruction), 49-54 floating point exceptions, 55 unsupported data
+   type, 60 unimplemented effective address. What the vectors had before is kept; the package's exits for
+   "real" exceptions (enabled floating point exceptions, F-line that is no FPU instruction, trace, access
+   error, chk, divide by zero, ftrapcc) go there.
+5. Branch cache on (cleared first).
+6. With an FPU: exec's task switch (library offset -54) and its launch pointer are replaced
+   (`src/switch060.S`), because exec was started without FPU and its own FPU variant reads the 68040's state
+   frame format. Then exec's processor flags get the 68060 and FPU bits.
+
+### Compared with the Phase5 library (same emulated machine, 2026-12-27)
+
+Same: processor configuration register, the results of all trapped instructions tried, FPU registers kept
+across task switches, board type.
+
+Different, on purpose or open:
+
+| what | Phase5 | here | |
+|---|---|---|---|
+| cache control register | A0808000: data cache, store buffer, branch cache, instruction cache | 0080A000: branch and instruction cache | **open** - the data cache needs every I/O range marked non-cacheable; Kickstart's transparent translation makes everything above 16 MiB cacheable, which includes the card's registers and the PCI windows. The emulator used does not model the data cache, so a run there would prove nothing. |
+| MMU | on (translation control 8008, tables in RAM), transparent translation off | off, Kickstart's transparent translation left | **open**, belongs to the cache point above |
+| vector 2 (access error), 48 (branch on unordered) | own handlers | Kickstart's | 2 belongs to the MMU; 48 is not an entry of Motorola's package |
+| exec functions replaced | Supervisor, Switch, SetIntVector, AddIntServer, AddTask, AddLibrary, AddDevice, AddResource, AddMemList, CacheControl, ColdReboot, CachePreDMA, CachePostDMA | Switch | which of those the 68060 library replaces and which the PowerPC library is not known; CacheControl would need a 68060 version once the data cache is used (exec's writes the whole register and so switches the branch cache off) |
+| exec processor flags | 80FF | 00FF | bit 15 is `AFF_PRIVATE` of `exec/execbase.h`. Kickstart's exec sets it itself when it starts with an FPU and then builds the context of a new task in the form its own FPU task switch expects. The task switch here keeps the form without FPU (FPU part above the registers), so the bit must stay clear with it. Following the original here would mean replacing AddTask as well - open, no program is known to read the bit. |
 
 ## Build
 
-m68k-amigaos GCC through the project's CMake entry; result goes to `binaries/amigaos3/Libs` and later into the
-card firmware as a resident module.
+CMake, see `README.md`. In the SpeedUP project the directory is a subdirectory of the main build; the libraries
+are not in the released card ROM image until the open points above are decided.
