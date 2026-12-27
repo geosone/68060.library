@@ -30,4 +30,4 @@ real 68060, so the package is needed.
 
 ## Licence
 
-GPL-2.0-only, see `COPYING`. Copyright (C) 2026 SpeedUP PPC 1200 project.
+LGPL-2.1-only, see `COPYING` (libraries of the project are LGPL so that other software can use them; drivers and programs are GPL-2.0-only). Copyright (C) 2026 SpeedUP PPC 1200 project.
