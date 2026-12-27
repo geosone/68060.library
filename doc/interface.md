@@ -41,5 +41,5 @@ companion needs none either.
 
 ## Build
 
-m68k-amigaos GCC through the project's CMake entry; result goes to `amigaos3/Libs` and later into the
+m68k-amigaos GCC through the project's CMake entry; result goes to `binaries/amigaos3/Libs` and later into the
 card firmware as a resident module.
