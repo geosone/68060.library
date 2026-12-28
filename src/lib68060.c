@@ -59,12 +59,19 @@ extern void sp060_fpsp_unsupp(void), sp060_fpsp_effadd(void);
 
 extern void switch060(void), launch060(void);
 
+/* patch060.S */
+extern ULONG p060_old[7], p060_old_buserr;
+extern void p060_supervisor(void), p060_buserr(void), p060_setintvector(void), p060_addintserver(void);
+extern void p060_addlibrary(void), p060_adddevice(void), p060_addresource(void), p060_addtask(void);
+extern void p060_umult64(void), p060_smult64(void);
+
 /* mmu060.c */
 extern int mmu_setup(ULONG board_type);
 extern void mmu_flush_direct(void);
 extern void X_FillDummy(void), X_UnmappedMode(void), X_DummyPage(void), X_PageZeroMode(void), X_WriteProtect(void);
 extern void X_RomAddress(void), X_FlushAt(void), X_CacheMode(void), X_WindowMake(void), X_WindowDrop(void);
-extern void X_WindowPoint(void), X_TestModified(void), X_PageBits(void), X_PreDMA(void), X_Remap(void);
+extern void X_WindowPoint(void), X_TestModified(void), X_PageBits(void), X_Remap(void);
+extern void mmu_stub_predma(void), mmu_stub_postdma(void), X_FPUControl(void);
 extern void X_Flush(void), X_BridgeId(void), X_FpuForward(void), X_DmaNode(void), X_DmaNodeFree(void);
 
 ULONG setup_pcr;            /* out: the register as found, 0 = no 68060 */
@@ -226,9 +233,33 @@ static struct Library *L_Init(REG(d0, struct Lib060 *base), REG(a0, BPTR segment
         SysBase->ex_LaunchPoint = (ULONG)launch060;
         SysBase->AttnFlags |= AFF_FPU40 | AFF_68881 | AFF_68882;
     }
+    /* patch060.S */
+    if (base->vectors) {
+        p060_old_buserr = base->vectors[2];
+        base->vectors[2] = (ULONG)p060_buserr;
+    }
+    /* the old addresses first: SetFunction itself goes through Supervisor() (it clears the caches) */
+    {
+        static const WORD offs[7] = { -30, -162, -168, -396, -432, -486, -282 };
+        static void (* const news[7])(void) = { p060_supervisor, p060_setintvector, p060_addintserver,
+                                                p060_addlibrary, p060_adddevice, p060_addresource, p060_addtask };
+        int i;
+        for (i = 0; i < 7; i++)
+            p060_old[i] = *(ULONG *)((UBYTE *)SysBase + offs[i] + 2);
+        for (i = 0; i < 7; i++)
+            SetFunction(&SysBase->LibNode, offs[i], (ULONG (*)())news[i]);
+    }
     Enable();
     CacheClearU();
 
+    {   /* utility.library before V45: its two 64 bit multiplies without the trap (it stays open) */
+        struct Library *u = OpenLibrary("utility.library", 39);
+        if (u && u->lib_Version < 45) {
+            SetFunction(u, -198, (ULONG (*)())p060_smult64);
+            SetFunction(u, -204, (ULONG (*)())p060_umult64);
+        } else if (u)
+            CloseLibrary(u);
+    }
     base->board_type = find_board_type(SysBase);
     base->mmu = mmu_setup(base->board_type);
     return &base->lib;
@@ -244,9 +275,12 @@ static const APTR functions[] = {
     (APTR)X_WriteProtect, (APTR)X_RomAddress, (APTR)X_FlushAt, (APTR)X_CacheMode,         /* -54 ... -72 */
     (APTR)L_BoardType,                                                                    /* -78 */
     (APTR)X_WindowMake, (APTR)X_WindowDrop, (APTR)X_WindowPoint, (APTR)X_TestModified,    /* -84 ... -102 */
-    (APTR)X_PageBits, (APTR)X_PreDMA, (APTR)X_PreDMA, (APTR)X_Remap,                      /* -108 ... -126 */
+    (APTR)X_PageBits, (APTR)mmu_stub_predma, (APTR)mmu_stub_postdma, (APTR)X_Remap,       /* -108 ... -126 */
     (APTR)X_Flush, (APTR)mmu_flush_direct, (APTR)X_BridgeId, (APTR)X_FpuForward,          /* -132 ... -150 */
     (APTR)X_DmaNode, (APTR)X_DmaNodeFree,                                                 /* -156, -162 */
+    (APTR)L_Nothing, (APTR)L_Nothing, (APTR)L_Nothing, (APTR)L_Nothing, (APTR)L_Nothing,  /* -168 ... -192 */
+    (APTR)L_Nothing, (APTR)L_Nothing, (APTR)L_Nothing, (APTR)L_Nothing,                   /* -198 ... -216 */
+    (APTR)X_FPUControl,                                                                   /* -222 */
     (APTR)-1
 };
 

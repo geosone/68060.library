@@ -9,8 +9,8 @@
  * claimed: the memory of exec's memory list, the expansion boards, the fixed ranges of the machine and of the
  * card, page 0 (moved to a copy in Fast RAM).
  *
- * Cache modes are entered as the original has them, but this library does not switch the data cache on yet
- * (see doc/interface.md), so until then they have no effect.
+ * Cache modes are entered as the original has them and the data cache is switched on. The emulator the
+ * library was tried in does not model the data cache, so their effect is untested (see doc/interface.md).
  */
 #include <exec/types.h>
 #include <exec/execbase.h>
@@ -38,11 +38,13 @@ UBYTE *mmu_page0_copy;
 ULONG mmu_old_addmemlist, mmu_old_addconfigdev, mmu_old_coldreboot;
 extern void mmu_on_sup(void), mmu_flush_sup(void), mmu_flush_direct(void);
 extern void mmu_stub_addmemlist(void), mmu_stub_addconfigdev(void), mmu_stub_coldreboot(void);
+extern void mmu_stub_cachecontrol(void), mmu_stub_predma(void), mmu_stub_postdma(void), mmu_cacr_sup(void);
 
 static ULONG *root, *def_ptr, *def_page, *shared, *page0_slot;
 static UBYTE *dummy;
 static int ready;
 static LONG fpu_forward = -1;
+extern UBYTE sp060_fpuctrl;
 static UBYTE *pool;
 static ULONG pool_left;
 static ULONG chunks[32];
@@ -236,7 +238,13 @@ int mmu_setup(ULONG board_type)
     mmu_old_coldreboot = (ULONG)SetFunction(&SysBase->LibNode, -726, (ULONG (*)())mmu_stub_coldreboot);
     if (ExpansionBase)                  /* stays open: its function is replaced */
         mmu_old_addconfigdev = (ULONG)SetFunction(ExpansionBase, -30, (ULONG (*)())mmu_stub_addconfigdev);
+    /* the caches: exec's functions for a 68060, then the data cache on (the cache modes are in the tables) */
+    SetFunction(&SysBase->LibNode, -648, (ULONG (*)())mmu_stub_cachecontrol);
+    SetFunction(&SysBase->LibNode, -762, (ULONG (*)())mmu_stub_predma);
+    SetFunction(&SysBase->LibNode, -768, (ULONG (*)())mmu_stub_postdma);
+    Supervisor((ULONG (*)())mmu_cacr_sup);
     Enable();
+    CacheControl(CACRF_EnableD, CACRF_EnableD);
     return 1;
 }
 
@@ -447,13 +455,6 @@ ULONG X_PageBits(REG(a1, ULONG addr), REG(d0, ULONG len), REG(d1, ULONG bits))
     return d;
 }
 
-/* -114, -120: the original has its CachePreDMA and CachePostDMA here (a6 = ExecBase). As long as the data
- * cache stays off there is nothing to do: the address goes back. */
-ULONG X_PreDMA(REG(a0, ULONG addr))
-{
-    return addr;
-}
-
 /* -126: pages of a range go to other memory, one long per page in the buffer keeps what is needed to put
  * write protection back. Flags: bit 0 the caller has interrupts off and flushes itself, bit 1 flush as from
  * supervisor mode at the end, bit 2 second call (restore write protection from the buffer). */
@@ -499,12 +500,24 @@ ULONG X_BridgeId(void)
 }
 
 /* -150: whether enabled FPU exceptions go on to the handler that was there before; result: the value before.
- * Kept and given back; the handlers here always pass them on. */
+ * 0 = all of them are dropped. */
 LONG X_FpuForward(REG(d0, LONG value))
 {
     LONG old = fpu_forward;
 
     fpu_forward = value;
+    sp060_fpuctrl = value ? 0 : 0x7F;
+    return old;
+}
+
+/* -222, as documented for the 68060.library of AmigaOS 3.2 (MuManual): FPUControl(flags, mask) - a set bit
+ * disables that FPU exception (0 branch/set on unordered, 1 inexact, 2 divide by zero, 3 underflow,
+ * 4 overflow, 5 signalling NAN, 6 operand error); result: the settings before */
+ULONG X_FPUControl(REG(d0, ULONG flags), REG(d1, ULONG mask))
+{
+    ULONG old = sp060_fpuctrl;
+
+    sp060_fpuctrl = ((old & ~mask) | (flags & mask)) & 0x7F;
     return old;
 }
 

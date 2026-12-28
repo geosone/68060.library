@@ -26,6 +26,9 @@
         .even
 _sp060_old:
         .fill   64,4,0
+        .globl  _sp060_fpuctrl
+_sp060_fpuctrl: .byte 0             /* bit set = that FPU exception is dropped; bits as FPUControl's */
+        .even
 
         .text
         .even
@@ -37,6 +40,19 @@ _sp060_old:
         move.l  4*\n(a0),4(sp)
         move.l  (sp)+,a0
         rts
+        .endm
+
+/* an enabled FPU exception: to the handler before, or - if FPUControl (library offset -222) or the Phase5
+ * switch (-150) has it disabled - cleared in the FPU and dropped. The clearing sequence is the one of
+ * Motorola's sample call-outs (motorola-060sp/fskeletn.s, under Motorola's notice in that file). */
+        .macro  fpu_exc n, bit
+        btst    #\bit,_sp060_fpuctrl
+        bne.s   1f
+        to_old  \n
+1:      fsave   -(sp)
+        move.w  #0x6000,2(sp)
+        frestore (sp)+
+        rte
         .endm
 
 /* ---------------------------------------------------------------- call-outs both modules use */
@@ -115,13 +131,28 @@ isp_top:
 
 /* An enabled floating point exception: the package has done its part, the exception frame is that of the
  * exception and the FPU's state frame holds the operand. The handler the system had gets it. */
-real_bsun:      to_old 48
-real_inex:      to_old 49
-real_dz:        to_old 50
-real_unfl:      to_old 51
-real_operr:     to_old 52
-real_ovfl:      to_old 53
-real_snan:      to_old 54
+real_bsun:
+        btst    #0,_sp060_fpuctrl
+        bne.s   1f
+        to_old  48
+1:      fsave   -(sp)
+        fmove.l fpsr,-(sp)
+        and.b   #0xFE,(sp)
+        fmove.l (sp)+,fpsr
+        lea     12(sp),sp
+        rte
+real_inex:
+        fpu_exc 49, 1
+real_dz:
+        fpu_exc 50, 2
+real_unfl:
+        fpu_exc 51, 3
+real_operr:
+        fpu_exc 52, 6
+real_ovfl:
+        fpu_exc 53, 4
+real_snan:
+        fpu_exc 54, 5
 /* an F-line instruction that is none of the FPU's: the system's own F-line handler */
 real_fline:     to_old 11
 /* ftrapcc with a true condition */

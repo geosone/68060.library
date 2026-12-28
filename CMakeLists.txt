@@ -40,8 +40,8 @@ add_custom_command(
     OUTPUT "${LIB68060_OUT}/68060.library"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${LIB68060_OUT}"
     COMMAND ${LIB68060_ENV} "${LIB68060_CC}" ${LIB68060_FLAGS} "-Wa,-I${G}" -o "${LIB68060_OUT}/68060.library"
-            "${S}/src/lib68060.c" "${S}/src/mmu060.c" "${S}/src/sp060.S" "${S}/src/switch060.S" "${S}/src/mmu060sup.S" -lgcc
-    DEPENDS "${S}/src/lib68060.c" "${S}/src/mmu060.c" "${S}/src/sp060.S" "${S}/src/switch060.S" "${S}/src/mmu060sup.S" "${G}/isp.bin" "${G}/fpsp.bin"
+            "${S}/src/lib68060.c" "${S}/src/mmu060.c" "${S}/src/sp060.S" "${S}/src/switch060.S" "${S}/src/mmu060sup.S" "${S}/src/patch060.S" -lgcc
+    DEPENDS "${S}/src/lib68060.c" "${S}/src/mmu060.c" "${S}/src/sp060.S" "${S}/src/switch060.S" "${S}/src/mmu060sup.S" "${S}/src/patch060.S" "${G}/isp.bin" "${G}/fpsp.bin"
     COMMENT "68060.library"
     VERBATIM)
 add_custom_command(
