@@ -142,7 +142,28 @@ __asm(
 "       or.l    #0x00C00000,d0\n"           /* branch cache on, cleared */
 "       movec   d0,cacr\n"
 "       movem.l (sp)+,d2/a2\n"
-"       rte\n");
+"       rte\n"
+/* exec ColdReboot (a6 = ExecBase). The reset instruction leaves the vector base register and the caches as\n"
+ * they are, and a Kickstart that does not know the 68060 (3.1) starts again with its vectors expected at 0:\n"
+ * with the table still in RAM it never came up again. So: caches off, vector base back to 0, the processor\n"
+ * configuration register as it was found (FPU, superscalar dispatch), then exec's own. */
+"       .globl  _reboot060\n"
+"_reboot060:\n"
+"       lea     1f(pc),a5\n"
+"       jmp     -30(a6)\n"                 /* Supervisor */
+"1:     ori.w   #0x0700,sr\n"
+"       .short  0xF478\n"                  /* cpusha dc */
+"       moveq   #0,d0\n"
+"       movec   d0,cacr\n"
+"       .short  0xF4D8\n"                  /* cinva bc */
+"       movec   d0,vbr\n"
+"       move.l  _setup_pcr,d0\n"           /* the processor configuration as it was found */
+"       .short  0x4E7B,0x0808\n"           /* movec d0,pcr */
+"       move.l  _reboot060_old,a0\n"
+"       jmp     (a0)\n");
+
+ULONG reboot060_old;
+extern void reboot060(void);
 
 /* ---------------------------------------------------------------- board type */
 
@@ -233,6 +254,8 @@ static struct Library *L_Init(REG(d0, struct Lib060 *base), REG(a0, BPTR segment
         SysBase->ex_LaunchPoint = (ULONG)launch060;
         SysBase->AttnFlags |= AFF_FPU40 | AFF_68881 | AFF_68882;
     }
+    if (base->vectors)      /* the table moved: put it back before a reboot */
+        reboot060_old = (ULONG)SetFunction(&SysBase->LibNode, -726, (ULONG (*)())reboot060);
     /* patch060.S */
     if (base->vectors) {
         p060_old_buserr = base->vectors[2];
