@@ -226,6 +226,13 @@ int mmu_setup(ULONG board_type)
     if (board_type == 4 || (FindResident("sup1200.loader") && *(volatile ULONG *)0xD0000000 == 0x53555031))
         for (i = 0; i < sizeof(fixed_p5) / sizeof(fixed_p5[0]); i++)
             ok &= map(fixed_p5[i].addr, fixed_p5[i].len, fixed_p5[i].addr, fixed_p5[i].attr);
+    /* SpeedUP card, own address map: the kernel area of the PowerPC side (top 64 MiB of the card RAM, not
+     * in exec's memory list; docs/abi.md of the SpeedUP project). The 68k halves of the PowerPC libraries
+     * work in it. Cached like other RAM - those libraries flush where the two processors hand data over.
+     * Not there in the Phase5 presentation (card RAM at 70000000). */
+    if (FindResident("sup1200.loader") && *(volatile ULONG *)0xD0000000 == 0x53555031 &&
+        !(TypeOfMem((APTR)0x70000000)))
+        ok &= map(0xBC000000, 0x04000000, 0xBC000000, CM(1));
     if ((ExpansionBase = OpenLibrary("expansion.library", 0))) {
         while ((cd = FindConfigDev(cd, -1, -1)))
             if (!(cd->cd_Rom.er_Type & ERTF_MEMLIST) && cd->cd_BoardSize)
