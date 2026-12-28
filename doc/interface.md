@@ -142,14 +142,30 @@ function; calls made before it is started, direct jumps and reads of the library
 |---|---|---|
 | WarpOS `powerpc.library` 16.1 from disk: own test with `RunPPC`, the tools `showinfo`, `showHALinfo`, `stat`, `showtasks`, Aminet `measurecontextwos` (2000 task switches) | works; no library function called | works, same output; no library function called |
 | PowerUP: `PPCInfos`, Phase5 examples through `PPCLoad`, Aminet `measurecontextpup` | works (the `ppc.library` of the ROM, started before counting); no library function called | see below |
-| Phase5 `ppc.library` 46.31 loaded from disk with Aminet `loadppclib` | not run this way | loads; it calls -78 (4 times), -108 (14 times, d1 = $41: its areas not cached) and -144 (4 times); a few seconds later the machine stands still, with and without MMU emulation - **open**, not attributed (the card ROM has no PowerPC kernel part) |
+| Phase5 `ppc.library` 46.31 from disk, loaded in the background with Aminet `loadppclib`, then `PPCInfos`, the examples `memory.elf` and `callm68ksync.elf` through `PPCLoad`, Aminet `measurecontextpup` (2000 task switches) | baseline: the ROM's `ppc.library` removed with BPPCFix. All work. Calls: -78 twice, -144 twice, -108 eight times | all work, same output. Calls: -78 four times, -144 four times, -108 fourteen times |
+
+The -108 calls of `ppc.library` (a1 address, d0 length, d1 low descriptor bits), the same on both sides apart
+from addresses: 64 KiB at the first page above the card's memory header $41; two areas of its own $45;
+512 KiB above the memory header $45; 4 MiB of card RAM (the PowerPC page table) $45; FFF02000 length 7E000
+$45; two areas of 8 KiB $41. So the write protection of the range above the memory header and of FFF02000
+is set by `ppc.library` through -108 (observed), not by the processor library. The address maps after the
+load agree in these ranges. The Phase5 library calls its own -132 from inside -108; this one does not go
+through the vector for that.
+
+Open here:
+- On the SpeedUP card ROM the library goes through its first four -108 calls, takes two of them back
+  ($21) and then does the whole sequence again, where the baseline does it once. Why the first pass is
+  given up is not known. When `loadppclib` is run in the foreground the shell that ran it does not get
+  further (other tasks keep running); in the background, with a wait after it, everything works.
+- The 4 MiB PowerPC page table lies at 7F000000 here and at 7F800000 in the baseline.
 
 What the original WarpOS does instead of calling the library (static look at `powerpc.library` 16.1): it
 reads the translation control and root pointer registers, walks the three table levels itself and writes
 page descriptors (address + $41) straight into the page table, for the first page above the card's memory
 header and for F60000, then flushes the translation cache. So the table layout (7/7/6 bits, real page
-descriptors for these two addresses, the range above the memory header mapped and writable) is part of the
-interface. Before the range above the memory header was mapped the open of that library never came back.
+descriptors for these two addresses, the range above the memory header mapped) is part of the interface.
+Observed: after the WarpOS start under the Phase5 firmware exactly that first page has lost its write
+protection. Before the range above the memory header was mapped the open of that library never came back.
 
 A comparison "SpeedUP card ROM with the Phase5 library" is not possible: the Phase5 library exists only
 inside the firmware ROM, not as a load file.
