@@ -125,13 +125,34 @@ Different, on purpose or open:
 | what | Phase5 | here | |
 |---|---|---|---|
 | cache control register | A0808000 | A0808000 | same now: data cache, store buffer, branch cache, instruction cache. The cache modes are in the tables as the original has them. **Untested in effect**: the emulator used does not model the data cache. |
-| map: inside the card's RAM | several ranges not cached or write protected, the top 512 KiB mapped write protected | only the library's own tables not cached | those ranges belong to other parts of the Phase5 firmware (PowerPC side); to be set by our PowerPC libraries through the functions above when they need them |
-| map: FFFF8000-FFFFFFFF | 32 KiB of RAM | unclaimed | what the original uses it for is not known |
+| map: inside the card's RAM | several ranges not cached or write protected, the top 512 KiB mapped write protected | the library's own tables not cached; the 512 KiB above the card's memory header mapped, not cached, writable | the Phase5 library maps the top 512 KiB writable as well; the write protection and the other ranges are the work of the Phase5 `ppc.library` afterwards |
+| map: FFFF8000-FFFFFFFF | 32 KiB of RAM | 32 KiB of RAM | what the original uses it for is not known |
 | map: D0000000-D000FFFF | unclaimed | not cached | the SpeedUP card's register page |
 | map: E00000-EFFFFF | only the boards found there | all of it, not cached | board configuration space; the emulator used has its boot ROM there in one machine set-up and nothing lists it |
 | vector 48 (branch on unordered) | own handler | Kickstart's | not an entry of Motorola's package |
 | exec functions replaced | Supervisor, Switch, SetIntVector, AddIntServer, AddTask, AddLibrary, AddDevice, AddResource, AddMemList, CacheControl, ColdReboot, CachePreDMA, CachePostDMA; also expansion AddConfigDev, input.device BeginIO, two 64 bit multiplies of utility.library | all of the exec ones (AddTask with the cache clear only, see the processor flag point); expansion AddConfigDev; the two utility multiplies | BeginIO (cache clear when an input handler is added) is open |
 | exec processor flags | 80FF | 00FF | bit 15 is `AFF_PRIVATE` of `exec/execbase.h`. Kickstart's exec sets it itself when it starts with an FPU and then builds the context of a new task in the form its own FPU task switch expects; the original keeps that form (its AddTask adds an empty FPU frame). The task switch here keeps the form without FPU (FPU part above the registers), so the bit must stay clear with it. Following the original would mean replacing AddTask as well - open, no program is known to read the bit. |
+
+### Real callers (2026-12-28, emulator, MMU emulation and 68060 traps on)
+
+Calls to the library were counted with `libcount` of the SpeedUP project (a counting stub before every
+function; calls made before it is started, direct jumps and reads of the library base are not seen).
+
+| Caller (run unchanged) | Phase5 firmware ROM, Phase5 library | SpeedUP card ROM, this library |
+|---|---|---|
+| WarpOS `powerpc.library` 16.1 from disk: own test with `RunPPC`, the tools `showinfo`, `showHALinfo`, `stat`, `showtasks`, Aminet `measurecontextwos` (2000 task switches) | works; no library function called | works, same output; no library function called |
+| PowerUP: `PPCInfos`, Phase5 examples through `PPCLoad`, Aminet `measurecontextpup` | works (the `ppc.library` of the ROM, started before counting); no library function called | see below |
+| Phase5 `ppc.library` 46.31 loaded from disk with Aminet `loadppclib` | not run this way | loads; it calls -78 (4 times), -108 (14 times, d1 = $41: its areas not cached) and -144 (4 times); a few seconds later the machine stands still, with and without MMU emulation - **open**, not attributed (the card ROM has no PowerPC kernel part) |
+
+What the original WarpOS does instead of calling the library (static look at `powerpc.library` 16.1): it
+reads the translation control and root pointer registers, walks the three table levels itself and writes
+page descriptors (address + $41) straight into the page table, for the first page above the card's memory
+header and for F60000, then flushes the translation cache. So the table layout (7/7/6 bits, real page
+descriptors for these two addresses, the range above the memory header mapped and writable) is part of the
+interface. Before the range above the memory header was mapped the open of that library never came back.
+
+A comparison "SpeedUP card ROM with the Phase5 library" is not possible: the Phase5 library exists only
+inside the firmware ROM, not as a load file.
 
 ## Build
 

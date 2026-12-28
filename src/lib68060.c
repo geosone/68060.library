@@ -155,16 +155,16 @@ __asm(
  * is a Blizzard PPC for them. (Value 1, a card answering without such a module, is not produced here.) */
 static ULONG find_board_type(struct ExecBase *SysBase)
 {
+    /* our own firmware first: its loader module tells that the register page may be read. Its ROM carries
+     * the Blizzard PPC identification module in both modes, so the mode setting decides. */
+    if (FindResident((STRPTR)"sup1200.loader") && *(volatile ULONG *)SUP_ID_REG == SUP_ID)
+        return *(volatile UBYTE *)SUP_MODE_REG == 0 ? 4 : 0;
     if (FindResident((STRPTR)"BlizzardPPC.IDTag"))
         return 4;
     if (FindResident((STRPTR)"CyberstormPPC.IDTag"))
         return 2;
     if (FindResident((STRPTR)"CyberstormMK3.IDTag"))
         return 3;
-    /* our own firmware: its loader module tells that the register page may be read */
-    if (FindResident((STRPTR)"sup1200.loader") && *(volatile ULONG *)SUP_ID_REG == SUP_ID &&
-        *(volatile UBYTE *)SUP_MODE_REG == 0)
-        return 4;
     return 0;
 }
 

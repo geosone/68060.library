@@ -167,8 +167,7 @@ static const struct { ULONG addr, len, attr; } fixed_amiga[] = {
 };
 static const struct { ULONG addr, len, attr; } fixed_p5[] = {       /* ranges of the Phase5 card presentation */
     { 0xD0000000, 0x00010000, CM(2) },          /* register page of the SpeedUP card (not on a Phase5 card) */
-    { 0xFFF00000, 0x00002000, CM(2) },
-    { 0xFFF02000, 0x0007E000, CM(2) | WPROT },
+    { 0xFFF00000, 0x00080000, CM(2) },          /* write protection of FFF02000.. is the ppc.library's doing */
     { 0xFFF80000, 0x00061000, CM(2) },
 };
 
@@ -204,8 +203,23 @@ int mmu_setup(ULONG board_type)
         if (lower < PAGE)
             lower = PAGE;
         ok &= map(lower, (ULONG)mh->mh_Upper - lower, lower, (mh->mh_Attributes & MEMF_CHIP) ? CM(3) : CM(1));
+        /* Phase5 presentation: the 512 KiB above the card's memory header belong to the PowerPC side and are
+         * not in exec's list. The Phase5 library maps them not cached and writable (it is the Phase5
+         * ppc.library that write-protects them afterwards, and the original WarpOS lifts that for its first
+         * page by writing the page descriptor itself). The original WarpOS writes there when it starts and
+         * hangs if it cannot. */
+        if (board_type == 4 && !(mh->mh_Attributes & MEMF_CHIP) && (ULONG)mh->mh_Upper >= 0x01000000) {
+            ULONG top = ((ULONG)mh->mh_Upper + PAGE - 1) & ~(PAGE - 1);
+            ok &= map(top, 0x80000, top, CM(2));
+        }
     }
     Permit();
+    {   /* as the Phase5 library: 32 KiB of RAM at the top of the address space (reachable with short
+         * absolute addresses); no user of it is known */
+        APTR blk = AllocMem(0x8000 + PAGE, MEMF_FAST | MEMF_CLEAR);
+        if (blk)
+            ok &= map(0xFFFF8000, 0x8000, ((ULONG)blk + PAGE - 1) & ~(PAGE - 1), CM(1));
+    }
     for (i = 0; i < sizeof(fixed_amiga) / sizeof(fixed_amiga[0]); i++)
         ok &= map(fixed_amiga[i].addr, fixed_amiga[i].len, fixed_amiga[i].addr, fixed_amiga[i].attr);
     /* the SpeedUP card has these ranges in both of its modes */
