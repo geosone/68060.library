@@ -289,7 +289,7 @@ static const ULONG init_table[] = {
 };
 
 extern const struct Resident lib68060_resident;
-const struct Resident lib68060_resident = {
+const struct Resident lib68060_resident __attribute__((aligned(4))) = {       /* ramlib only finds it on a long boundary */
     RTC_MATCHWORD, (struct Resident *)&lib68060_resident, (APTR)(&lib68060_resident + 1),
     RTF_AUTOINIT | RTF_COLDSTART, LIB_VERSION, NT_LIBRARY, 0,
     (char *)lib_name, (char *)lib_id, (APTR)init_table
