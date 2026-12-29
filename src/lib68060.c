@@ -36,9 +36,9 @@ int lib68060_not_a_program(void)
 }
 
 #define LIB_VERSION  47
-#define LIB_REVISION 1
+#define LIB_REVISION 2
 static const char lib_name[] = "68060.library";
-static const char lib_id[] = "68060.library 47.1 (27.12.2026) SpeedUP PPC 1200 project\r\n";
+static const char lib_id[] = "68060.library 47.2 (29.12.2026) SpeedUP PPC 1200 project\r\n";
 
 struct Lib060 {
     struct Library lib;

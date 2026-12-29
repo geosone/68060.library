@@ -27,7 +27,8 @@ can also be taken into another CMake project with `add_subdirectory()`.
 - `src/sp060.S` - frame around Motorola's package: call-out tables, call-outs for AmigaOS, vector entries
 - `src/switch060.S` - task switch that keeps the FPU registers of every task
 - `src/mmu060.c`, `src/mmu060sup.S` - address translation tables, the Phase5-style functions on them, cache
-  functions
+  functions; since 47.2 the tables also map the card's flash read window D0080000-D00FFFFF, from which the
+  card ROM loader reads its files
 - `src/patch060.S` - small exec replacements and the access error entry
 - `src/lib68040.c` - the companion `68040.library`
 - `motorola-060sp/` - Motorola's M68060 Software Package, unchanged, under Motorola's own notice

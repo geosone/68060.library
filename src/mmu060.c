@@ -167,6 +167,8 @@ static const struct { ULONG addr, len, attr; } fixed_amiga[] = {
 };
 static const struct { ULONG addr, len, attr; } fixed_p5[] = {       /* ranges of the Phase5 card presentation */
     { 0xD0000000, 0x00010000, CM(2) },          /* register page of the SpeedUP card (not on a Phase5 card) */
+    { 0xD0080000, 0x00080000, CM(2) },          /* SpeedUP card: the whole 512 KiB flash can be read here; the
+                                                   ROM's loader takes its packed files from this window */
     { 0xFFF00000, 0x00080000, CM(2) },          /* write protection of FFF02000.. is the ppc.library's doing */
     { 0xFFF80000, 0x00061000, CM(2) },
 };
